@@ -285,14 +285,16 @@ static func _draw_lessons(app, target, layout: FieldMenuLayout, bounds: Rect2i,
 	var rows := maxi(LESSON_ROWS, ceili(float(names.size()) / columns))
 	if names.size() <= columns:
 		grid = FieldMenuLayout.row(grid, 0, 1, layout.pixels_y(76) if compact else layout.pixels(LESSON_ROW))
-		var width := mini(grid.size.x, layout.pixels(220) * names.size())
+		var width := mini(grid.size.x, layout.pixels(300) * names.size())
 		grid.position.x += (grid.size.x - width) >> 1
 		grid.size.x = width
 		columns = names.size()
 		rows = 1
 	var step := float(grid.size.x) / columns
+	var pad_x := maxi(2, layout.pixels(14 if columns <= 2 else 10))
 	for i in names.size():
 		var cell := FieldMenuLayout.row(grid, floori(float(i) / columns), rows)
 		cell.position.x += roundi(i % columns * step)
 		cell.size.x = floori(step)
+		cell = cell.grow_individual(-pad_x, 0, -pad_x, 0)
 		GameFieldOverview.draw_reference_text(app, target, layout, names[i], cell, 40, null, HORIZONTAL_ALIGNMENT_CENTER)
