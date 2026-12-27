@@ -95,6 +95,7 @@ static func _show_group(app, entries: Array) -> void:
 static func _show_common(app) -> void:
 	var volume := GameplaySettings.master_volume()
 	var entries := [
+		Option.new("语言", ["简体中文", "繁體中文"], GameplaySettings.language(), GameplaySettings.set_language),
 		Option.new("文字速度", ["正常", "瞬间"], int(GameplaySettings.instant_dialogue()),
 				func(i: int): GameplaySettings.set_instant_dialogue(i == 1)),
 		Option.new("音量", ["0%", "25%", "50%", "75%", "100%"], volume,
@@ -110,7 +111,6 @@ static func _show_common(app) -> void:
 			app.touch_controls.refresh_controls())
 		virtual_keys.read_index = GameplaySettings.virtual_buttons
 		entries.append(virtual_keys)
-	entries.append(Option.new("语言", ["简体中文", "繁體中文"], GameplaySettings.language(), GameplaySettings.set_language))
 	_show_group(app, entries)
 
 
