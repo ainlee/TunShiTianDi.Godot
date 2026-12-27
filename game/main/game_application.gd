@@ -368,7 +368,7 @@ func update() -> void:
 		GameLuoGate.poll_original_luo_gate(self, GameLuoGate.consume_field_new_buttons(self))
 		if mode != ScreenMode.WORLD:
 			return
-	# 三角(fc_menu) 随时开菜单；A(fc_confirm) 优先对话/调查/开箱/进门，无目标时开菜单；B(fc_cancel) 纯取消。
+	# 三角(fc_menu) 随时开菜单；A(fc_confirm) 优先对话/调查/开箱/进门，无目标时仅纯触屏（无三角键）开菜单，手柄/键盘静默不弹窗；B(fc_cancel) 纯取消。
 	if menu_btn:
 		party_trail.advance_gait(walk_ticks, 0)
 		GameMenus.show_commands(self)
@@ -381,7 +381,8 @@ func update() -> void:
 				party_trail.advance_gait(walk_ticks, 0)
 			return
 		party_trail.advance_gait(walk_ticks, 0)
-		GameMenus.show_commands(self)
+		if TouchControls.active_visible:
+			GameMenus.show_commands(self)
 		return
 	# 额外的显示帧不能提前开始下一格，否则转弯时会覆盖队尾的上一段路径。
 	if walk_ticks == 0 and Engine.max_fps > 60:
