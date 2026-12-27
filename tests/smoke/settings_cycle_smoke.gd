@@ -88,7 +88,7 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://SettingsCycle/memory.png")
 	_check(_visible("虚拟按键") == GameDisplay.touch_enabled, "touch toggle on mobile only")
-	_check(_visible("关闭后双指轻点屏幕即可恢复") == GameDisplay.touch_enabled, "virtual button hint")
+	_check(not _visible("关闭后双指轻点屏幕即可恢复"), "virtual button hint removed")
 	await _leave(titles[0])
 	await _press("move_down")
 	await _enter(titles[1])
