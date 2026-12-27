@@ -37,17 +37,20 @@ static func update_original_menu_input(app, delta_time: float) -> bool:
 		app.input_menu = null
 		app.menu_pending_buttons = 0
 		app.menu_accumulator = 0.0
+		app.set_meta(&"menu_hold_wait", 0)
 		return false
 	if app.input_menu != current:
 		app.input_menu = current
 		app.menu_pending_buttons = 0
 		app.menu_accumulator = 0.0
 		app.menu_repeat_byte = 0
+		app.set_meta(&"menu_hold_wait", 0)
 	current.tick_source_cursor(delta_time)
 	if current is InputMappingMenu and current.listening:
 		app.menu_pending_buttons = 0
 		app.menu_accumulator = 0.0
 		app.menu_repeat_byte = 0xF0
+		app.set_meta(&"menu_hold_wait", 0)
 		current.poll_capture(delta_time, app.fresh_dialogue_buttons)
 		return true
 	# 轻触只保持一个显示帧。下一次菜单采样前若已抬手，仍须消费这次点按一次。
@@ -74,13 +77,23 @@ static func update_original_menu_input(app, delta_time: float) -> bool:
 		var usable: bool = adjust or (held & 12) != 0 or horizontal and (current.columns > 1 or custom_move)
 		if not usable:
 			app.menu_repeat_byte = 0xF0
+			app.set_meta(&"menu_hold_wait", 0)
 		else:
-			# 换装后立即换方向也要响应第一下，跨页面一直按住的方向仍按原节拍连发。
-			if custom_move and (fresh & held) != 0:
-				app.menu_repeat_byte = 0xF0
-			app.menu_repeat_byte = (app.menu_repeat_byte + 0x10) & 255
-			if app.menu_repeat_byte == 0:
-				direction = -current.columns if (held & 8) != 0 else current.columns if (held & 4) != 0 else -1 if (held & 2) != 0 else 1
+			var hold_wait: int = int(app.get_meta(&"menu_hold_wait", 0))
+			var force_fresh: bool = custom_move and (fresh & held) != 0
+			if hold_wait > 0 and not force_fresh:
+				app.set_meta(&"menu_hold_wait", hold_wait - 1)
+			else:
+				# 换装后立即换方向也要响应第一下，跨页面一直按住的方向仍按原节拍连发。
+				var was_fresh: bool = app.menu_repeat_byte == 0xF0 or force_fresh
+				if force_fresh:
+					app.menu_repeat_byte = 0xF0
+				app.menu_repeat_byte = (app.menu_repeat_byte + 0x10) & 255
+				if app.menu_repeat_byte == 0:
+					direction = -current.columns if (held & 8) != 0 else current.columns if (held & 4) != 0 else -1 if (held & 2) != 0 else 1
+					if was_fresh:
+						# 新推方向后额外缓冲 12 帧（共 28 帧 ≈ 0.47s），防止摇杆轻推误跳两格。
+						app.set_meta(&"menu_hold_wait", 12)
 		var change_page: bool = horizontal and current.horizontal_action.is_valid()
 		if (current.show_cursor or change_page) and direction != 0:
 			var moved := true

@@ -50,6 +50,7 @@ var _confirm_on_landing := false
 var _rift_blocked_direction := -1
 var moving: bool = false
 var repeat_at: float = 0.0
+var _repeat_direction: int = -1
 var fatal_error = null
 var active_slot: int = 1
 var speaker_id: int = -1
@@ -226,6 +227,12 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion and absf(event.axis_value) >= 0.2:
+		set_meta(&"analog_stick_active", true)
+	elif event is InputEventKey or event is InputEventJoypadButton:
+		set_meta(&"analog_stick_active", false)
+		set_meta(&"stick_lock_mask", 0)
+		set_meta(&"stick_lock_until", 0.0)
 	if menu is InputMappingMenu and menu.listening:
 		menu.capture(event)
 
@@ -472,16 +479,24 @@ func advance_world_movement(ticks: int) -> void:
 
 
 func read_direction(repeat: bool) -> int:
-	if repeat and Time.get_ticks_msec() / 1000.0 < repeat_at:
-		return -1
 	var direction: int = 0 if (held_field_buttons & FieldInputRules.UP) != 0 \
 		else 1 if (held_field_buttons & FieldInputRules.RIGHT) != 0 \
 		else 2 if (held_field_buttons & FieldInputRules.DOWN) != 0 \
 		else 3 if (held_field_buttons & FieldInputRules.LEFT) != 0 else -1
-	if repeat and direction >= 0:
-		repeat_at = Time.get_ticks_msec() / 1000.0 + \
-			(float(FieldMenuRules.HELD_DIRECTION_REPEAT_FRAMES) / 60.0 \
-				if mode == ScreenMode.MENU and menu != null and menu.fc_layout else 0.15)
+	if direction < 0:
+		_repeat_direction = -1
+		repeat_at = 0.0
+		return -1
+	if repeat:
+		var now := Time.get_ticks_msec() / 1000.0
+		if direction == _repeat_direction and now < repeat_at:
+			return -1
+		var is_fresh := direction != _repeat_direction
+		var hold_delay := 0.38 if is_fresh else (
+			float(FieldMenuRules.HELD_DIRECTION_REPEAT_FRAMES) / 60.0
+				if mode == ScreenMode.MENU and menu != null and menu.fc_layout else 0.16)
+		_repeat_direction = direction
+		repeat_at = now + hold_delay
 	return direction
 
 
