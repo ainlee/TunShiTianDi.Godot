@@ -6,4 +6,9 @@ if grep -qs '^muOS-Input-Source$' /sys/class/input/event*/device/name; then
   export SDL_GAMECONTROLLERCONFIG="060000006d750000060700006f730000,muOS-Keys,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,back:b8,start:b9,guide:b10,leftstick:b11,rightstick:b12,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,"
   unset SDL_GAMECONTROLLERCONFIG_FILE
 fi
+# ZyperOS 上只用 gptokeyb2 虚拟的 Xbox 360 手柄（见 TunShiTianDi.sh）。
+if [ "${TSTD_ZYPEROS:-0}" = 1 ]; then
+  export SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT="0x045e/0x028e"
+  unset SDL_GAMECONTROLLERCONFIG SDL_GAMECONTROLLERCONFIG_FILE
+fi
 exec "$@"

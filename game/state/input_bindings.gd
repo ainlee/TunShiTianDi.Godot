@@ -1,6 +1,6 @@
 class_name InputBindings
 extends RefCounted
-## 只改游戏的八个动作，不改 Godot 的 ui_*。键盘、手柄键和摇杆方向分别保存。
+## 只改游戏的九个动作，不改 Godot 的 ui_*。键盘、手柄键和摇杆方向分别保存。
 
 const ACTIONS := ["move_up", "move_down", "move_left", "move_right",
 		"fc_confirm", "fc_cancel", "fc_menu", "fc_start", "fc_select"]
@@ -135,6 +135,8 @@ static func apply_saved() -> void:
 
 static func reset() -> void:
 	GameplaySettings.set_input_bindings({}, false)
+	if not GameplaySettings.touch_pad():
+		GameplaySettings.set_touch_pad(true)
 	_apply(_defaults())
 
 

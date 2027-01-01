@@ -16,12 +16,20 @@ const KEY_RADIUS := 86.0
 const VISUAL_SCALE := 0.9
 const IDLE_COLOR := Color(1, 1, 1, 0.62)
 const HELD_COLOR := Color(1.12, 0.94, 0.70, 0.97)
+const HEADINGS: Array[Vector2] = [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
+const SLIDE := 30.0
+const TURN := 60.0
+const DRIFT := 60.0
+const STEP_TIME := 0.1
+const REPEAT_DELAY := 0.4
 const GAMEPAD_AXIS_THRESHOLD := 0.5
 
 static var active_visible := false
 
 @export var menu_panel: CanvasItem
+@onready var _app: GameApplication = owner
 @onready var _pad: Control = $DirectionPad
+@onready var _arrow: Control = $SlideArrow
 @onready var _keys: Array[Control] = [
 	$DirectionPad/Up, $DirectionPad/Right, $DirectionPad/Down, $DirectionPad/Left,
 	$Confirm, $Cancel,
@@ -33,6 +41,11 @@ var _unit := 1.0
 var _pad_unit := 1.0
 var _aspect_x := 1.0
 var _restore_touches: Array[int] = []
+var _slider := NONE
+var _slide_point := Vector2.ZERO
+var _anchor := Vector2.ZERO
+var _slide_time := 0.0
+var _slid_on_map := false
 ## 自动模式下仅记录实际产生过手柄按键或有效摇杆输入的设备，避开安卓系统虚报的假手柄。
 var _active_joypads: Array[int] = []
 
@@ -124,10 +137,11 @@ func _layout() -> void:
 		var physical_aspect := float(physical.x) / float(physical.y)
 		var virtual_aspect := float(window.x) / float(window.y)
 		_aspect_x = maxf(0.5, physical_aspect / virtual_aspect)
-	if not visible:
+	_pad.visible = GameplaySettings.touch_pad()
+	if visible:
+		_layout_buttons(play, window)
+	if not visible or not _pad.visible:
 		GameDisplay.touch_pad_right = -GameDisplay.LOGICAL_WIDTH
-		return
-	_layout_buttons(play, window)
 
 
 func _layout_buttons(play: Rect2i, window: Vector2i) -> void:
@@ -152,6 +166,7 @@ func _layout_buttons(play: Rect2i, window: Vector2i) -> void:
 	var swap := GameplaySettings.swap_touch_ab()
 	_place($Confirm, lower if swap else upper, _unit)
 	_place($Cancel, upper if swap else lower, _unit)
+	_arrow.scale = Vector2(_unit * VISUAL_SCALE / _aspect_x, _unit * VISUAL_SCALE)
 
 
 func _place(node: Control, center: Vector2, unit: float) -> void:
@@ -169,7 +184,7 @@ func _hit(point: Vector2, previous: int = NONE) -> int:
 	var offset := Vector2(raw.x * _aspect_x, raw.y) / _pad_unit
 	var radius := offset.length()
 	var reach := PAD_RADIUS * (1.30 if previous >= 0 and previous < A else 1.12)
-	if radius <= reach:
+	if _pad.visible and radius <= reach:
 		if radius < PAD_RADIUS * 0.18:
 			return NONE
 		if absf(offset.x) > absf(offset.y):
@@ -207,6 +222,8 @@ func _input(event: InputEvent) -> void:
 		elif event.pressed:
 			_press(event.index, event.position)
 		else:
+			if event.index == _slider:
+				_slide(event.position)
 			_release(event.index)
 	elif event is InputEventScreenDrag:
 		_drag(event.index, event.position)
@@ -223,15 +240,59 @@ func _input(event: InputEvent) -> void:
 func _press(id: int, point: Vector2) -> void:
 	var key := _hit(point)
 	var delta := point - _center(_pad)
-	if key != NONE or Vector2(delta.x * _aspect_x, delta.y).length() < PAD_RADIUS * _pad_unit:
+	if key != NONE or _pad.visible and Vector2(delta.x * _aspect_x, delta.y).length() < PAD_RADIUS * _pad_unit:
 		_change(id, key)
+	elif not _pad.visible and _fingers.get(_slider, NONE) == NONE:
+		_fingers.erase(_slider)
+		_fingers[id] = NONE
+		_slider = id
+		_anchor = point
 
 
 func _drag(id: int, point: Vector2) -> void:
-	if _fingers.has(id):
+	if id == _slider:
+		_slide(point)
+	elif _fingers.has(id):
 		var key := _hit(point, _fingers[id])
 		if key != _fingers[id]:
 			_change(id, key)
+
+
+func _slide(point: Vector2) -> void:
+	var heading := _fingers[_slider]
+	var raw := point - _anchor
+	var travel := Vector2(raw.x * _aspect_x, raw.y)
+	_slide_point = point
+	if heading != NONE:
+		var ahead := travel.dot(HEADINGS[heading])
+		if ahead > 0.0:
+			var forward := HEADINGS[heading] * ahead
+			var shift := forward + (travel - forward).limit_length(ahead * 0.5)
+			_anchor += Vector2(shift.x / _aspect_x, shift.y)
+			raw = point - _anchor
+			travel = Vector2(raw.x * _aspect_x, raw.y)
+		_arrow.position = point - _arrow.pivot_offset
+	if maxf(absf(travel.x), absf(travel.y)) < (SLIDE if heading == NONE else TURN) * _unit:
+		return
+	if absf(travel.x) > absf(travel.y):
+		heading = 1 if travel.x > 0.0 else 3
+	else:
+		heading = 2 if travel.y > 0.0 else 0
+	_anchor = point
+	_slide_time = 0.0
+	_slid_on_map = _on_map()
+	_arrow.position = point - _arrow.pivot_offset
+	_arrow.rotation = heading * PI * 0.5
+	_arrow.visible = true
+	_change(_slider, heading)
+
+
+func _on_map() -> bool:
+	return _app != null and _app.mode == ScreenMode.WORLD
+
+
+func _slide_holds() -> bool:
+	return _on_map() or not _slid_on_map and (_slide_time < STEP_TIME or _slide_time >= REPEAT_DELAY)
 
 
 func _change(id: int, key: int) -> void:
@@ -255,13 +316,17 @@ func _release(id: int, canceled := false) -> void:
 	if canceled and _fingers[id] != NONE:
 		_pulse &= ~(1 << _fingers[id])
 	_fingers.erase(id)
+	if id == _slider:
+		_slider = NONE
+		_arrow.visible = false
 	_sync()
 
 
 func _sync() -> void:
 	var mask := _pulse
-	for key in _fingers.values():
-		if key != NONE:
+	for id in _fingers:
+		var key := _fingers[id]
+		if key != NONE and (id != _slider or _slide_holds()):
 			if key < A:
 				mask &= ~15
 			mask |= 1 << key
@@ -280,15 +345,25 @@ func _sync() -> void:
 
 
 ## 主场景在本节点前更新。两次采样间已抬起的轻触仍能被采样一次。
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_pulse = 0
+	_slide_time += delta
+	_slid_on_map = _slid_on_map or _on_map()
 	_sync()
-	set_process(false)
+	var steering: bool = _fingers.get(_slider, NONE) != NONE
+	if steering:
+		var raw := _slide_point - _anchor
+		var travel := Vector2(raw.x * _aspect_x, raw.y)
+		var drift := travel.limit_length(DRIFT * _unit * delta)
+		_anchor += Vector2(drift.x / _aspect_x, drift.y)
+	set_process(steering)
 
 
 func _clear() -> void:
 	_restore_touches.clear()
 	_fingers.clear()
+	_slider = NONE
+	_arrow.visible = false
 	_pulse = 0
 	_sync()
 

@@ -217,9 +217,9 @@ static func _continue_description(transaction: SearchTransaction, panel: Dialogu
 	var prefix := transaction.description
 	if not prefix.is_empty():
 		var text := prefix + panel.current
-		var lines := FieldTextLayout.wrap_chinese(text, 30)
+		var lines := FieldTextLayout.wrap_chinese(text, DialoguePanel.line_columns(false))
 		if lines.size() > 3:
-			lines = FieldTextLayout.wrap_chinese(text.replace("\n", ""), 30)
+			lines = FieldTextLayout.wrap_chinese(text.replace("\n", ""), DialoguePanel.line_columns(false))
 		# 长物品名或满包提示确实放不下时保留整句，不能覆盖尚未确认的上文。
 		if lines.size() > 3:
 			panel.parts.push_front(panel.current)

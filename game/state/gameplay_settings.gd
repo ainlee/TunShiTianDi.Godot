@@ -36,6 +36,7 @@ class SettingsData extends RefCounted:
 	var actor_outline: bool = true
 	var virtual_buttons := VirtualButtons.AUTO
 	var swap_touch_ab: bool = false
+	var touch_pad: bool = true
 	var input_bindings: Dictionary = {}
 	var master_volume := 4
 	var fullscreen := true
@@ -61,6 +62,7 @@ class SettingsData extends RefCounted:
 			"actorOutline": actor_outline,
 			"virtualButtons": virtual_buttons,
 			"swapTouchAB": swap_touch_ab,
+			"touchPad": touch_pad,
 			"inputBindings": input_bindings,
 			"masterVolumeStep": master_volume,
 			"fullscreen": fullscreen,
@@ -115,6 +117,8 @@ class SettingsData extends RefCounted:
 				virtual_buttons = int(saved_virtual) as VirtualButtons
 		if d.has("swapTouchAB"):
 			swap_touch_ab = JsonFields.saved_flag(d["swapTouchAB"])
+		if d.has("touchPad"):
+			touch_pad = JsonFields.saved_flag(d["touchPad"], touch_pad)
 		if d.get("inputBindings") is Dictionary:
 			input_bindings = d["inputBindings"]
 		var step = d.get("masterVolumeStep")
@@ -271,6 +275,10 @@ static func swap_touch_ab() -> bool:
 	return _current().swap_touch_ab
 
 
+static func touch_pad() -> bool:
+	return _current().touch_pad
+
+
 static func input_bindings() -> Dictionary:
 	return _current().input_bindings
 
@@ -355,6 +363,10 @@ static func set_virtual_buttons(value) -> void:
 	else:
 		mode = VirtualButtons.AUTO
 	_update_settings(func(data): data.virtual_buttons = mode)
+
+
+static func set_touch_pad(enabled: bool) -> void:
+	_update_settings(func(data): data.touch_pad = enabled)
 
 
 static func set_input_bindings(bindings: Dictionary, swap_ab: bool) -> void:

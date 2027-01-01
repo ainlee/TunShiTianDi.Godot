@@ -22,6 +22,7 @@ func _init(controls: TouchControls, on_back: Callable) -> void:
 		entries.append(MenuEntry.new(caption, _begin_capture))
 	if _show_touch_row():
 		entries.append(MenuEntry.new("触屏按键", _swap_touch))
+		entries.append(MenuEntry.new("移动方式", _switch_steering))
 	entries.append(MenuEntry.new("恢复默认", _reset))
 	visible_rows = entries.size()
 	selection_changed = _clear_notice.unbind(1)
@@ -46,6 +47,12 @@ func _clear_notice() -> void:
 
 func _swap_touch() -> void:
 	GameplaySettings.set_input_bindings(GameplaySettings.input_bindings(), not GameplaySettings.swap_touch_ab())
+	_controls.refresh_controls()
+	_clear_notice()
+
+
+func _switch_steering() -> void:
+	GameplaySettings.set_touch_pad(not GameplaySettings.touch_pad())
 	_controls.refresh_controls()
 	_clear_notice()
 
@@ -125,6 +132,8 @@ func _hint() -> String:
 		return "恢复所有按键的默认设置"
 	if selection == InputBindings.ACTIONS.size():
 		return "确认交换虚拟 A、B 键的位置"
+	if selection == InputBindings.ACTIONS.size() + 1:
+		return "切换十字键或滑动屏幕，滑动后按住持续移动"
 	return "确认后按新键或推动摇杆，重复按键自动交换"
 
 
@@ -166,8 +175,10 @@ func draw_mapping(app, target, layout: FieldMenuLayout) -> void:
 			var cells: Array = ["键盘", "手柄"] if i < 0 else _values[i]
 			GameFieldOverview.draw_reference_text(app, target, layout, cells[0], keyboard, cell_pt, color, HORIZONTAL_ALIGNMENT_CENTER)
 			GameFieldOverview.draw_reference_text(app, target, layout, cells[1], pad, cell_pt, color, HORIZONTAL_ALIGNMENT_CENTER)
-		elif i == InputBindings.ACTIONS.size() and touch:
+		elif touch and i < entries.size() - 1:
 			var arrangement := "左下 A　右上 B" if GameplaySettings.swap_touch_ab() else "左下 B　右上 A"
+			if i > InputBindings.ACTIONS.size():
+				arrangement = "十字键" if GameplaySettings.touch_pad() else "滑动屏幕"
 			GameFieldOverview.draw_reference_text(app, target, layout, arrangement, keyboard.merge(pad),
 					cell_pt, color, HORIZONTAL_ALIGNMENT_CENTER)
 		if i == selection:
