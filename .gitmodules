@@ -1,0 +1,3 @@
+[submodule "RemakeFCrom-KB"]
+	path = RemakeFCrom-KB
+	url = https://github.com/denlai-mshk/RemakeFCrom-KB.git
