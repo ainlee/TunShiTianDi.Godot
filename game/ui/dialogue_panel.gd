@@ -101,6 +101,10 @@ static func _wrap_columns(has_portrait: bool) -> int:
 	return maxi(10, floori(avail / maxf(1.0, char_w)))
 
 
+static func line_columns(with_portrait: bool) -> int:
+	return _wrap_columns(with_portrait)
+
+
 static func _line_height(scale: float) -> int:
 	var base := roundi(FIELD_BODY_LINE_HEIGHT * scale)
 	if GameplaySettings.pixel_font():

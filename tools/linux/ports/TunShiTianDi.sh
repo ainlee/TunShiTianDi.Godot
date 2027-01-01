@@ -40,6 +40,18 @@ if [ ! -f "$GAME_BIN" ] || [ ! -f "$GAMEDIR/tunshitiandi.pck" ]; then
 fi
 chmod +x "$GAME_BIN"
 
+# 入口只判定一次，保证启动虚拟手柄和 SDL 设备过滤始终配套。
+TSTD_ZYPEROS=0
+weston_env=()
+if [ "$CFW_NAME" = "ZyperOS" ] || [ -f /mnt/SDCARD/ZyperOS/VERSION ]; then
+  TSTD_ZYPEROS=1
+  # 只有手柄时允许 Weston 无键鼠启动。每次运行独立创建配置，退出后清理。
+  weston_ini=$(mktemp /tmp/tunshitiandi-weston.XXXXXX) || exit 1
+  trap 'rm -f -- "$weston_ini"' EXIT
+  printf '[core]\nrequire-input=false\n' > "$weston_ini" || exit 1
+  weston_env+=("WESTON_CONFIG=$weston_ini")
+fi
+
 # WestonPack 0.2：port.json 已声明 runtime，PortMaster 安装时会自动拉取；
 # 手动装 zip 或旧版 PortMaster 时再用 harbourmaster 补检查一次。
 weston_runtime="weston_pkg_0.2"
@@ -62,8 +74,15 @@ $ESUDO mount "$controlfolder/libs/${weston_runtime}.squashfs" "$weston_dir" || {
   exit 1
 }
 
-# 游戏自己读手柄；gptokeyb2 只负责 SELECT+START 退出热键。
-$GPTOKEYB2 "tunshitiandi.aarch64" &
+# 通常由游戏自己读手柄，gptokeyb2 只负责 SELECT+START 退出热键。
+if [ "$TSTD_ZYPEROS" = 1 ]; then
+  # 机身手柄没有摇杆轴，Godot 内置的 SDL3 不会把它当成手柄。改由 gptokeyb2 读机身按键，
+  # 再虚拟成 Xbox 360 手柄给游戏用，run_game.sh 只放行这个虚拟手柄，避免按键重复。
+  $GPTOKEYB2 "tunshitiandi.aarch64" -x &
+  sleep 1
+else
+  $GPTOKEYB2 "tunshitiandi.aarch64" &
+fi
 pm_platform_helper "$GAME_BIN"
 
 # muOS 的 mod_muOS.txt 会把 foreground_process 写成可执行文件 basename，而
@@ -98,10 +117,10 @@ if [ -f "$GAMEDIR/exit_hotkey.py" ] && command -v python3 >/dev/null 2>&1 && \
   HK_PID=$!
 fi
 
-# run_game.sh 只在检测到 muOS 的 muOS-Input-Source 设备时修正 SDL3 按键序号映射，
+# run_game.sh 针对 muOS 和 ZyperOS 适配手柄，
 # 其他固件保留 control.txt / get_controls 提供的 SDL_GAMECONTROLLERCONFIG。
-$ESUDO env "$weston_dir/westonwrap.sh" headless noop kiosk crusty_x11egl \
-  XDG_DATA_HOME="$CONFDIR" "$GAMEDIR/run_game.sh" "$GAME_BIN" \
+$ESUDO env "${weston_env[@]}" "$weston_dir/westonwrap.sh" headless noop kiosk crusty_x11egl \
+  XDG_DATA_HOME="$CONFDIR" TSTD_ZYPEROS="$TSTD_ZYPEROS" "$GAMEDIR/run_game.sh" "$GAME_BIN" \
   --resolution "${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}" -f \
   --rendering-driver opengl3_es --audio-driver ALSA
 
